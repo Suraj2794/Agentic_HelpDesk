@@ -35,8 +35,8 @@ class ChatResponse(BaseModel):
 class SearchDecision(BaseModel):
     web_search: bool = Field(
         ...,
-        description="Whether the query requires a real-time web search to answer (true/false).",
+        description="Whether the query requires a real-time data to answer.",
     )
     reasoning: str = Field(
-        ..., description="Explanation of whether web search is needed."
+        ..., description="Explanation of whether data is needed."
     )
