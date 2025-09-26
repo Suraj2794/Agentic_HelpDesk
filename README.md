@@ -6,6 +6,8 @@ MCP runs in 8000 port and  main ReAcT agent runs in 8001 port. \
 
 Currently this project is using Modal lambda service to run OpenAI Compatible chat llm Qwen-3. If you want to run this project you can host your compatible opensource llm for the same and replace the url in .env file.
 
+We have also used PyDantic Checks for DataClasses.
+
 ---
 
 ## 🚀 How to Run
