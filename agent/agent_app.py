@@ -1,10 +1,8 @@
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from langchain.memory import ConversationBufferMemory
 import re
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from langgraph.prebuilt import create_react_agent
 
 import asyncio
@@ -24,6 +22,7 @@ BASE_URL = os.getenv("BASE_URL")
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.7"))
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "512"))
 TOOL_URL = os.getenv("TOOL_URL")
+MEMORY_WINDOW = int(os.getenv("MEMORY_WINDOW", "5"))
 
 app = FastAPI()
 
@@ -45,15 +44,14 @@ llm = get_llm(
 
 react_agent = None
 tools = None
+memory = None
 
-
-# tools = await get_tools(tool_url=TOOL_URL)
-# react_agent = create_react_agent(llm, tools)
 @app.on_event("startup")
 async def startup_event():
-    global react_agent
+    global react_agent, memory
     global tools
     tools = await get_tools(tool_url=TOOL_URL)
+    memory = ConversationBufferMemory(return_messages=True, memory_key="chat_history", k=MEMORY_WINDOW)
     react_agent = create_react_agent(llm, tools)
     # print(tools)
 
@@ -78,20 +76,20 @@ async def chat_endpoint(req: ChatRequest):
     tool_calls, reasoning_blocks, tool_outputs = [], [], []
     final_response = ""
 
+    chat_history = memory.load_memory_variables({})["chat_history"]
     # Step 2: Based on decision, either call tools or answer directly
 
-    mcp_response = await react_agent.ainvoke(
-        {
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_query},
-            ]
-        }
-    )
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        *chat_history,  # Include previous messages
+        {"role": "user", "content": user_query},
+    ]
+    
+    agent_response = await react_agent.ainvoke({"messages": messages})
     tool_calls, reasoning_blocks, tool_outputs = extract_tool_calls_and_reasoning(
-        mcp_response
+        agent_response
     )
-    final_response = extract_final_response(mcp_response)
+    final_response = extract_final_response(agent_response)
 
     if tool_calls:
         decision = "tool_called stock and weather "
